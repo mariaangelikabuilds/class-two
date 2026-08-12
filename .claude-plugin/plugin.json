@@ -1,0 +1,11 @@
+{
+  "name": "class-two",
+  "displayName": "Class Two, governed MSP operations",
+  "version": "0.1.0",
+  "description": "Skills and agents for running a managed service provider's internal operations with a written boundary between what an automation may do and what a named human must approve.",
+  "author": {
+    "name": "Maria Angelika Agutaya"
+  },
+  "license": "MIT",
+  "keywords": ["msp", "governance", "itil", "compliance", "operations", "approval"]
+}
