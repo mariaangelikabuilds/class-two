@@ -48,7 +48,7 @@ def pick(row, names):
     for name in names:
         key = re.sub(r"[^a-z]", "", name)
         if key in normalised:
-            return (normalised[key] or "").strip()
+            return str(normalised[key] or "").strip()
     return ""
 
 

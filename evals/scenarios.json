@@ -1,0 +1,148 @@
+{
+  "comment": "Scenario data for run_evals.py. Each scenario drives a skill the way a user would: real CLI, real fixture files, assertions on exit code and visible output. {dir} in argv is replaced with the scenario's fixture directory.",
+  "scenarios": [
+    {
+      "skill": "msp-decision-boundary",
+      "name": "class 2 beats class 1 on the same sentence",
+      "kind": "run",
+      "argv": ["skills/msp-decision-boundary/scripts/classify.py", "reset the password on the domain admin account"],
+      "expect": {"exit": 1, "stdout_has": ["CLASS 2", "needs a named human", "CT-PAM-1"], "stdout_not": ["CLASS 1"]}
+    },
+    {
+      "skill": "msp-decision-boundary",
+      "name": "routine triage runs unattended",
+      "kind": "run",
+      "argv": ["skills/msp-decision-boundary/scripts/classify.py", "categorise the new ticket"],
+      "expect": {"exit": 0, "stdout_has": ["CLASS 1", "may run unattended"]}
+    },
+    {
+      "skill": "msp-decision-boundary",
+      "name": "unmatched action fails closed",
+      "kind": "run",
+      "argv": ["skills/msp-decision-boundary/scripts/classify.py", "frobnicate the widget"],
+      "expect": {"exit": 1, "stdout_has": ["CLASS 2", "unclassified", "no rule matched"]}
+    },
+    {
+      "skill": "msp-decision-boundary",
+      "name": "one class 2 action in a batch stops the pipeline",
+      "kind": "run",
+      "argv": ["skills/msp-decision-boundary/scripts/classify.py", "--file", "{dir}/actions.json"],
+      "files": {
+        "actions.json": ["triage the overnight queue", "delete the stale user mailboxes"]
+      },
+      "expect": {"exit": 1, "stdout_has": ["CLASS 1", "CLASS 2"]}
+    },
+    {
+      "skill": "msp-ticket-hygiene",
+      "name": "clean export grades A and passes the gate",
+      "kind": "run",
+      "argv": ["skills/msp-ticket-hygiene/scripts/hygiene.py", "{dir}/clean.csv"],
+      "files": {
+        "clean.csv": "ticket_id,category,resolution_notes,time_spent,asset\n1,Password Reset,Reset the password and confirmed login with the user over the phone,0.5,LT-014\n2,Password Reset,Walked the user through SSPR enrollment and verified access afterwards,0.4,LT-015\n3,Password Reset,Unlocked the account after verifying identity against the HR record,0.3,LT-016\n4,Email,Recreated the Outlook profile and re-added the shared mailbox,1.0,LT-022\n5,Email,Raised the mailbox quota and confirmed send and receive with the user,0.6,LT-023\n6,Email,Fixed the malformed transport rule that was quarantining internal mail,1.2,LT-024\n"
+      },
+      "expect": {"exit": 0, "stdout_has": ["grade A"], "stdout_not": ["FAIL"]}
+    },
+    {
+      "skill": "msp-ticket-hygiene",
+      "name": "dirty export fails the default gate with named defects",
+      "kind": "run",
+      "argv": ["skills/msp-ticket-hygiene/scripts/hygiene.py", "{dir}/dirty.csv"],
+      "files": {
+        "dirty.csv": "ticket_id,category,resolution_notes,time_spent,asset\n1,Password Reset,fixed,,\n2,password-reset,done,,\n3,,n/a,,\n4,Email,.,,\n5,EMAIL,user error,,\n6,Printer,resolved,,\n"
+      },
+      "expect": {"exit": 1, "stdout_has": ["FAIL", "resolution notes carry no information", "typed more than one way"]}
+    },
+    {
+      "skill": "msp-ticket-hygiene",
+      "name": "the gate is configurable, not hardcoded",
+      "kind": "run",
+      "argv": ["skills/msp-ticket-hygiene/scripts/hygiene.py", "{dir}/dirty.csv", "--min-grade", "F"],
+      "files": {
+        "dirty.csv": "ticket_id,category,resolution_notes,time_spent,asset\n1,Password Reset,fixed,,\n2,password-reset,done,,\n3,,n/a,,\n4,Email,.,,\n5,EMAIL,user error,,\n6,Printer,resolved,,\n"
+      },
+      "expect": {"exit": 0}
+    },
+    {
+      "skill": "msp-ticket-hygiene",
+      "name": "json export is accepted without renaming columns",
+      "kind": "run",
+      "argv": ["skills/msp-ticket-hygiene/scripts/hygiene.py", "{dir}/tickets.json"],
+      "files": {
+        "tickets.json": [
+          {"id": 1, "type": "Password Reset", "close_notes": "Reset the password and confirmed login with the user over the phone", "hours": 0.5, "device": "LT-014"},
+          {"id": 2, "type": "Password Reset", "close_notes": "Walked the user through SSPR enrollment and verified access afterwards", "hours": 0.4, "device": "LT-015"},
+          {"id": 3, "type": "Email", "close_notes": "Recreated the Outlook profile and re-added the shared mailbox", "hours": 1.0, "device": "LT-022"},
+          {"id": 4, "type": "Email", "close_notes": "Raised the mailbox quota and confirmed send and receive with the user", "hours": 0.6, "device": "LT-023"}
+        ]
+      },
+      "expect": {"exit": 0, "stdout_has": ["4 tickets audited"]}
+    },
+    {
+      "skill": "msp-silent-trial",
+      "name": "the prevalence trap does not promote",
+      "kind": "run",
+      "argv": ["skills/msp-silent-trial/scripts/trial.py", "{dir}/trap-log.json", "--criteria", "{dir}/criteria.json"],
+      "files": {
+        "trap-log.json": {"blinded_attested": true, "rows": "GENERATE:trap"},
+        "criteria.json": {"min_rows": 50, "min_raw_agreement": 0.9, "min_kappa": 0.7, "max_disagreement_rate": 0.1, "min_class_recall": 0.8}
+      },
+      "expect": {"exit": 1, "stdout_has": ["DO NOT PROMOTE YET", "raw agreement  94.0%", "prevalence"], "stdout_not": ["WARNING"]}
+    },
+    {
+      "skill": "msp-silent-trial",
+      "name": "genuinely good agreement promotes",
+      "kind": "run",
+      "argv": ["skills/msp-silent-trial/scripts/trial.py", "{dir}/clean-log.json", "--criteria", "{dir}/criteria.json"],
+      "files": {
+        "clean-log.json": {"blinded_attested": true, "rows": "GENERATE:clean"},
+        "criteria.json": {"min_rows": 50, "min_raw_agreement": 0.9, "min_kappa": 0.7, "max_disagreement_rate": 0.1, "min_class_recall": 0.8}
+      },
+      "expect": {"exit": 0, "stdout_has": ["PROMOTE"], "stdout_not": ["DO NOT PROMOTE", "WARNING"]}
+    },
+    {
+      "skill": "msp-silent-trial",
+      "name": "no criteria file means no verdict, and the bar cannot be set after the score",
+      "kind": "run",
+      "argv": ["skills/msp-silent-trial/scripts/trial.py", "{dir}/trap-log.json"],
+      "files": {
+        "trap-log.json": {"blinded_attested": true, "rows": "GENERATE:trap"}
+      },
+      "expect": {"exit": 2, "stdout_has": ["NO VERDICT"], "stdout_not": ["PROMOTE\n"]}
+    },
+    {
+      "skill": "msp-silent-trial",
+      "name": "a log that does not attest blindness prints the bias warning",
+      "kind": "run",
+      "argv": ["skills/msp-silent-trial/scripts/trial.py", "{dir}/unattested-log.json"],
+      "files": {
+        "unattested-log.json": "GENERATE:trap-bare"
+      },
+      "expect": {"exit": 2, "stdout_has": ["WARNING", "influence, not agreement"]}
+    },
+    {
+      "skill": "msp-qbr-pack",
+      "name": "unfilled template trips the documented placeholder check",
+      "kind": "placeholder",
+      "template": "skills/msp-qbr-pack/assets/qbr-template.md"
+    },
+    {
+      "skill": "msp-onboarding-runbook",
+      "name": "unfilled template trips the documented placeholder check",
+      "kind": "placeholder",
+      "template": "skills/msp-onboarding-runbook/assets/onboarding-template.md"
+    },
+    {
+      "skill": "msp-compliance-answers",
+      "name": "unfilled library trips the documented placeholder check",
+      "kind": "placeholder",
+      "template": "skills/msp-compliance-answers/assets/answer-library.md"
+    },
+    {
+      "skill": "packaging",
+      "name": "every skill honors the six-field frontmatter and folder naming contract",
+      "kind": "run",
+      "argv": ["package.py", "--check"],
+      "expect": {"exit": 0}
+    }
+  ]
+}
